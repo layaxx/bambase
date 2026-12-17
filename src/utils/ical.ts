@@ -6,7 +6,10 @@ export function escapeText(value: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n")
+    .replace(/\r\n?|\n/g, "\\n")
+    // Raw control characters are invalid in TEXT; one would break the feed for every subscriber.
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0B-\x1F\x7F]/g, "")
 }
 
 /** A UTC DATE-TIME value: YYYYMMDDTHHMMSSZ. */
@@ -17,15 +20,15 @@ export function toIcsDate(d: Date): string {
     .replace(/\.\d{3}/, "")
 }
 
-const encoder = new TextEncoder()
-
 /** Folds a content line to at most 75 octets per line, without splitting a character. */
 export function fold(line: string): string {
   const parts: string[] = []
   let current = ""
   let octets = 0
   for (const char of line) {
-    const size = encoder.encode(char).length
+    // UTF-8 width from the code point; a TextEncoder per character is ~35x slower on a full feed.
+    const cp = char.codePointAt(0) ?? 0
+    const size = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4
     // Continuation lines start with a space, which counts toward the 75 octets.
     if (octets + size > 75) {
       parts.push(current)

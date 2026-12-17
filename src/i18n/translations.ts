@@ -1,4 +1,5 @@
-export type Locale = "de" | "en"
+export const SUPPORTED_LOCALES = ["de", "en"] as const
+export type Locale = (typeof SUPPORTED_LOCALES)[number]
 
 const de = {
   nav: {

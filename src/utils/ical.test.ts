@@ -6,6 +6,10 @@ describe("ical", () => {
     expect(escapeText("a\\b;c,d\ne\r\nf")).toBe("a\\\\b\\;c\\,d\\ne\\nf")
   })
 
+  it("turns a lone CR into a newline and strips other control characters", () => {
+    expect(escapeText("a\rb\x00c\x1Fd\x7Fe\tf")).toBe("a\\nbcde\tf")
+  })
+
   it("formats a UTC date-time", () => {
     expect(toIcsDate(new Date("2026-04-15T10:05:09.123Z"))).toBe("20260415T100509Z")
   })

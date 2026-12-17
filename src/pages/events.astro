@@ -66,11 +66,10 @@ const feeds = [
   { source: "community", label: t.events.subscribeCommunity },
   { source: "univis", label: t.events.subscribeUnivis },
 ].map(({ source, label }) => {
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({ lang: Astro.locals.locale })
   if (activeCategory) params.set("category", activeCategory)
   if (source) params.set("source", source)
-  const qs = params.toString()
-  const path = `/events.ics${qs ? `?${qs}` : ""}`
+  const path = `/events.ics?${params}`
   return { label, https: `${Astro.url.origin}${path}`, webcal: `webcal://${Astro.url.host}${path}` }
 })
 
@@ -101,7 +100,7 @@ const dateFilters = [
                   class="btn btn-ghost btn-xs"
                   data-done={t.events.subscribeCopied}
                   data-url={feed.https}
-                  onclick="navigator.clipboard.writeText(this.dataset.url).then(() => { this.textContent = this.dataset.done })"
+                  onclick="(navigator.clipboard ? navigator.clipboard.writeText(this.dataset.url) : Promise.reject()).then(() => { this.textContent = this.dataset.done }, () => prompt('', this.dataset.url))"
                   type="button"
                 >
                   {t.events.subscribeCopy}

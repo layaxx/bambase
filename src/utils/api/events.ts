@@ -1,6 +1,7 @@
 import prisma from "../prisma"
 import type { Prisma } from "@/generated/prisma/client"
 import { findPage } from "../pagination"
+import { getLogger } from "../logger"
 import { toMapLocation, type MapLocation } from "./locations"
 import { EventCategory } from "@/generated/prisma/enums"
 import type { EventModel, LocationModel } from "@/generated/prisma/models"
@@ -194,6 +195,9 @@ export async function fetchCalendarEvents(
     orderBy: { start: "asc" },
     take: limit,
   })
+  // Sorted by start, thus the cap drops the furthest future events. Make that visible.
+  if (rows.length === limit)
+    getLogger().warn({ limit, category, source }, "calendar feed truncated")
   return rows.map((row) => toEvent(row, { mapLocation: row.mapLocation }))
 }
 

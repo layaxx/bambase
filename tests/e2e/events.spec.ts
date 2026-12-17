@@ -269,4 +269,9 @@ test("events.ics serves an iCal feed and rejects unknown filters", async ({ requ
   )
 
   expect((await request.get("/events.ics?category=bogus")).status()).toBe(400)
+
+  // Calendar servers send no cookie: `lang` picks the language, and no cookie is set.
+  const en = await request.get("/events.ics?lang=en", { headers: { Cookie: "" } })
+  expect(await en.text()).toContain("X-WR-CALNAME:BamBase – Events")
+  expect(en.headers()["set-cookie"]).toBeUndefined()
 })

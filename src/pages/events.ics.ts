@@ -8,16 +8,12 @@ import {
   type EventSource,
 } from "@/utils/api/events"
 import { escapeText, toIcs, toIcsDate } from "@/utils/ical"
-import { useTranslations } from "@/i18n/translations"
+import { formatAddress } from "@/utils/map"
+import { SUPPORTED_LOCALES, useTranslations, type Locale } from "@/i18n/translations"
 
 function locationText(event: Event): string | undefined {
   const map = event.map_location
-  if (map) {
-    const a = map.address
-    const street = [a?.street, a?.streetNumber].filter(Boolean).join(" ")
-    const city = [a?.zip, a?.city].filter(Boolean).join(" ")
-    return [map.name, street, city].filter(Boolean).join(", ")
-  }
+  if (map) return [map.name, formatAddress(map.address)].filter(Boolean).join(", ")
   const custom = event.custom_location
   return custom && [custom.name, custom.address, custom.city].filter(Boolean).join(", ")
 }
@@ -37,22 +33,24 @@ export const GET: APIRoute = async ({ url, locals }) => {
   // An unknown filter value would silently give subscribers every event, thus it is an error.
   const category = param<EventCategory>(url, "category", EVENT_CATEGORIES)
   const source = param<EventSource>(url, "source", EVENT_SOURCES)
-  if (category === null || source === null) {
-    return new Response("Unknown category or source", { status: 400 })
+  // Calendar servers send no cookie or Accept-Language, thus the subscribe links carry `lang`.
+  const lang = param<Locale>(url, "lang", SUPPORTED_LOCALES)
+  if (category === null || source === null || lang === null) {
+    return new Response("Unknown category, source or lang", { status: 400 })
   }
 
-  const t = useTranslations(locals.locale)
+  const t = useTranslations(lang ?? locals.locale)
   const events = await fetchCalendarEvents({ category, source })
   const now = toIcsDate(new Date())
 
   const name = ["BamBase", category ? t.events.categories[category] : t.events.pageTitle]
   if (source === "univis") name.push("UnivIS")
+  if (source === "community") name.push(t.events.subscribeCommunity)
 
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//BamBase//Events//EN",
-    "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeText(name.join(" – "))}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
@@ -84,8 +82,8 @@ export const GET: APIRoute = async ({ url, locals }) => {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
-      // The calendar name and the categories are translated.
-      Vary: "Accept-Language, Cookie",
+      // Without `lang`, the translated calendar name and categories follow the request.
+      ...(lang ? {} : { Vary: "Accept-Language, Cookie" }),
     },
   })
 }
