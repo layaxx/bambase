@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
   fetchAllPublishedEventSlugs,
+  fetchCalendarEvents,
   fetchEvent,
   fetchMyEvents,
   fetchOngoingOrUpcomingEvents,
@@ -330,5 +331,42 @@ describe("fetchMyEvents", () => {
     const result = await fetchMyEvents("user-42")
 
     expect(result).toEqual({ events: [mappedSampleEvent], total: 45, page: 1, pageCount: 3 })
+  })
+})
+
+describe("fetchCalendarEvents", () => {
+  const whereOf = () => mockFindMany.mock.calls[0][0].where
+
+  it("excludes hidden events, keeps 30 days of past events, includes the map location", async () => {
+    mockFindMany.mockResolvedValue([])
+    await fetchCalendarEvents()
+
+    const call = mockFindMany.mock.calls[0][0]
+    expect(call).toMatchObject({ include: { mapLocation: true }, orderBy: { start: "asc" } })
+    expect(call.where.hidden).toBe(false)
+    const cutoff = call.where.end.gte.getTime()
+    expect(Date.now() - cutoff).toBeGreaterThanOrEqual(30 * 86_400_000 - 1000)
+    expect(Date.now() - cutoff).toBeLessThan(31 * 86_400_000)
+    expect(call.where.OR).toBeUndefined()
+    expect(call.where.externalId).toBeUndefined()
+  })
+
+  it("filters by category", async () => {
+    mockFindMany.mockResolvedValue([])
+    await fetchCalendarEvents({ category: "sport" })
+    expect(whereOf().category).toBe("sport")
+  })
+
+  it("source univis keeps only UnivIS imports", async () => {
+    mockFindMany.mockResolvedValue([])
+    await fetchCalendarEvents({ source: "univis" })
+    expect(whereOf().externalId).toEqual({ startsWith: "univis:" })
+  })
+
+  it("source community keeps events without an externalId", async () => {
+    mockFindMany.mockResolvedValue([])
+    await fetchCalendarEvents({ source: "community" })
+    expect(whereOf().OR).toContainEqual({ externalId: null })
+    expect(whereOf().OR).toContainEqual({ NOT: { externalId: { startsWith: "univis:" } } })
   })
 })

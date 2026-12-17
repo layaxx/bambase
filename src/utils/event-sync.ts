@@ -6,10 +6,9 @@ import prisma from "./prisma"
 import { createWithUniqueSlug } from "./slugify"
 import { errorMessage } from "./error-message"
 import { baseLogger } from "./logger"
+import { UNIVIS_PREFIX } from "./api/events"
 
 const log = baseLogger.child({ job: "event-sync" })
-
-const UNIVIS_PREFIX = "univis:"
 
 function parse(str: string): string {
   const decoded = decode(str)

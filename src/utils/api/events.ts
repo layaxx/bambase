@@ -7,6 +7,9 @@ import type { EventModel, LocationModel } from "@/generated/prisma/models"
 
 export const EVENT_CATEGORIES = Object.values(EventCategory)
 
+/** `externalId` prefix of events imported from UnivIS. */
+export const UNIVIS_PREFIX = "univis:"
+
 export type { EventCategory }
 
 export type EventMapLocation = Pick<
@@ -162,6 +165,36 @@ export async function fetchEvent(slug: string, viewerId?: string): Promise<Event
     },
   })
   return row && toEvent(row, { reports: row.reports, mapLocation: row.mapLocation })
+}
+
+export const EVENT_SOURCES = ["community", "univis"] as const
+export type EventSource = (typeof EVENT_SOURCES)[number]
+
+/**
+ * Fetches the published events for the iCal feed: the events that ended in the last 30 days
+ * and all upcoming events, with their map location.
+ */
+export async function fetchCalendarEvents(
+  { category, source }: { category?: EventCategory; source?: EventSource } = {},
+  limit = 1000
+): Promise<Event[]> {
+  const where: Prisma.EventWhereInput = {
+    hidden: false,
+    end: { gte: new Date(Date.now() - 30 * 86_400_000) },
+  }
+  if (category) where.category = category
+  if (source === "univis") where.externalId = { startsWith: UNIVIS_PREFIX }
+  // A bare NOT would drop the rows with a NULL externalId too: NOT (NULL LIKE …) is NULL.
+  if (source === "community")
+    where.OR = [{ externalId: null }, { NOT: { externalId: { startsWith: UNIVIS_PREFIX } } }]
+
+  const rows = await prisma.event.findMany({
+    where,
+    include: { mapLocation: true },
+    orderBy: { start: "asc" },
+    take: limit,
+  })
+  return rows.map((row) => toEvent(row, { mapLocation: row.mapLocation }))
 }
 
 /** Fetches the slugs of all published events, past and future, for the sitemap. */
