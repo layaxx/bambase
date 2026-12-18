@@ -2,14 +2,16 @@
 
 /** Escapes a TEXT property value. */
 export function escapeText(value: string): string {
-  return value
-    .replace(/\\/g, "\\\\")
-    .replace(/;/g, "\\;")
-    .replace(/,/g, "\\,")
-    .replace(/\r\n?|\n/g, "\\n")
-    // Raw control characters are invalid in TEXT; one would break the feed for every subscriber.
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\x00-\x08\x0B-\x1F\x7F]/g, "")
+  return (
+    value
+      .replace(/\\/g, "\\\\")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,")
+      .replace(/\r\n?|\n/g, "\\n")
+      // Raw control characters are invalid in TEXT; one would break the feed for every subscriber.
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x08\x0B-\x1F\x7F]/g, "")
+  )
 }
 
 /** A UTC DATE-TIME value: YYYYMMDDTHHMMSSZ. */
