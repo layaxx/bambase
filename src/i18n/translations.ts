@@ -1,4 +1,5 @@
-export type Locale = "de" | "en"
+export const SUPPORTED_LOCALES = ["de", "en"] as const
+export type Locale = (typeof SUPPORTED_LOCALES)[number]
 
 const de = {
   nav: {
@@ -85,6 +86,14 @@ const de = {
     syncedFromUnivis: "Diese Veranstaltung wurde automatisch aus UnivIS importiert.",
     syncedFromExternal:
       "Diese Veranstaltung wurde automatisch aus einer externen Quelle importiert.",
+    subscribe: "Abonnieren",
+    subscribeAll: "Alle Veranstaltungen",
+    subscribeCommunity: "Ohne UnivIS",
+    subscribeUnivis: "Nur UnivIS",
+    subscribeHint:
+      "Öffnet deine Kalender-App. Für Google Kalender die URL kopieren und unter „Per URL“ hinzufügen.",
+    subscribeCopy: "URL kopieren",
+    subscribeCopied: "Kopiert",
   },
   mensa: {
     cardTitle: "Mensaplan",
@@ -697,6 +706,14 @@ const en: typeof de = {
     resultPlural: "events",
     syncedFromUnivis: "This event was automatically imported from UnivIS.",
     syncedFromExternal: "This event was automatically imported from an external source.",
+    subscribe: "Subscribe",
+    subscribeAll: "All events",
+    subscribeCommunity: "Without UnivIS",
+    subscribeUnivis: "UnivIS only",
+    subscribeHint:
+      "Opens your calendar app. For Google Calendar, copy the URL and add it under “From URL”.",
+    subscribeCopy: "Copy URL",
+    subscribeCopied: "Copied",
   },
   mensa: {
     cardTitle: "Cafeteria",

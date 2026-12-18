@@ -255,3 +255,23 @@ test("created event appears on the /events listing page", async ({ page, listing
   await goToLastEventsPage(page)
   await expect(page.locator("body")).toContainText(title)
 })
+
+test("events.ics serves an iCal feed and rejects unknown filters", async ({ request }) => {
+  const res = await request.get("/events.ics")
+  expect(res.status()).toBe(200)
+  expect(res.headers()["content-type"]).toContain("text/calendar")
+  const body = await res.text()
+  expect(body).toMatch(/^BEGIN:VCALENDAR\r\n/)
+  // A seeded event with a non-UnivIS externalId: it must stay in the community feed.
+  expect(body).toContain("SUMMARY:Offene Sozialberatung")
+  expect(await (await request.get("/events.ics?source=community")).text()).toContain(
+    "SUMMARY:Offene Sozialberatung"
+  )
+
+  expect((await request.get("/events.ics?category=bogus")).status()).toBe(400)
+
+  // Calendar servers send no cookie: `lang` picks the language, and no cookie is set.
+  const en = await request.get("/events.ics?lang=en", { headers: { Cookie: "" } })
+  expect(await en.text()).toContain("X-WR-CALNAME:BamBase – Events")
+  expect(en.headers()["set-cookie"]).toBeUndefined()
+})

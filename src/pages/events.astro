@@ -60,6 +60,19 @@ const grouped = Map.groupBy(events, (e) =>
   })
 )
 
+/** Feed URLs for the active category, one per source. */
+const feeds = [
+  { source: undefined, label: t.events.subscribeAll },
+  { source: "community", label: t.events.subscribeCommunity },
+  { source: "univis", label: t.events.subscribeUnivis },
+].map(({ source, label }) => {
+  const params = new URLSearchParams({ lang: Astro.locals.locale })
+  if (activeCategory) params.set("category", activeCategory)
+  if (source) params.set("source", source)
+  const path = `/events.ics?${params}`
+  return { label, https: `${Astro.url.origin}${path}`, webcal: `webcal://${Astro.url.host}${path}` }
+})
+
 const dateFilters = [
   { key: "upcoming", label: t.events.filterDateUpcoming },
   { key: "week", label: t.events.filterDateWeek },
@@ -71,6 +84,37 @@ const dateFilters = [
   <PageHeader color="primary" subtitle={t.events.pageSubtitle} title={t.events.pageTitle}>
     <IconCalendar class="h-5 w-5" slot="icon" />
     <div class="flex items-center gap-2" slot="action">
+      <details class="dropdown dropdown-end">
+        <summary class="btn btn-outline btn-sm">
+          <IconCalendar class="h-4 w-4" />
+          {t.events.subscribe}
+        </summary>
+        <div class="dropdown-content z-10 mt-2 w-72 rounded-box border border-base-300 bg-base-100 p-3 shadow">
+          <ul class="space-y-1">
+            {feeds.map((feed) => (
+              <li class="flex items-center justify-between gap-2">
+                <a class="link link-hover text-sm" href={feed.webcal}>
+                  {feed.label}
+                </a>
+                <button
+                  class="btn btn-ghost btn-xs"
+                  data-done={t.events.subscribeCopied}
+                  data-url={feed.https}
+                  onclick="(navigator.clipboard ? navigator.clipboard.writeText(this.dataset.url) : Promise.reject()).then(() => { this.textContent = this.dataset.done }, () => prompt('', this.dataset.url))"
+                  type="button"
+                >
+                  {t.events.subscribeCopy}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p class="mt-2 text-xs text-base-content/70">
+            {activeCategory &&
+              `${t.events.filterCategory}: ${t.events.categories[activeCategory]}. `}
+            {t.events.subscribeHint}
+          </p>
+        </div>
+      </details>
       {isLoggedIn && (
         <a class="btn btn-outline btn-sm" href="/account/events">
           {t.auth.myEvents}
