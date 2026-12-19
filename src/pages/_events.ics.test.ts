@@ -90,22 +90,20 @@ describe("GET /events.ics", () => {
     ["", "BamBase – Veranstaltungen", {}],
     ["?category=party", "BamBase – Party", { category: "party" }],
     ["?source=community", "BamBase – Veranstaltungen – Ohne UnivIS", { source: "community" }],
-    [
-      "?category=sport&source=univis",
-      "BamBase – Sport – UnivIS",
-      { category: "sport", source: "univis" },
-    ],
   ])("%s passes the filters on and names the calendar %s", async (query, name, filters) => {
     const { lines } = await get(query)
     expect(lines).toContain(`X-WR-CALNAME:${name}`)
     expect(mockFetch).toHaveBeenCalledWith({ category: undefined, source: undefined, ...filters })
   })
 
-  it.each(["?category=bogus", "?source=all", "?lang=fr"])("rejects %s with 400", async (query) => {
-    const { res } = await get(query)
-    expect(res.status).toBe(400)
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
+  it.each(["?category=bogus", "?source=univis", "?lang=fr"])(
+    "rejects %s with 400",
+    async (query) => {
+      const { res } = await get(query)
+      expect(res.status).toBe(400)
+      expect(mockFetch).not.toHaveBeenCalled()
+    }
+  )
 
   it("treats empty parameters as missing", async () => {
     const { res } = await get("?category=&source=&lang=")

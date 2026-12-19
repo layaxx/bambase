@@ -168,7 +168,7 @@ export async function fetchEvent(slug: string, viewerId?: string): Promise<Event
   return row && toEvent(row, { reports: row.reports, mapLocation: row.mapLocation })
 }
 
-export const EVENT_SOURCES = ["community", "univis"] as const
+export const EVENT_SOURCES = ["community"] as const
 export type EventSource = (typeof EVENT_SOURCES)[number]
 
 /**
@@ -184,7 +184,6 @@ export async function fetchCalendarEvents(
     end: { gte: new Date(Date.now() - 30 * 86_400_000) },
   }
   if (category) where.category = category
-  if (source === "univis") where.externalId = { startsWith: UNIVIS_PREFIX }
   // A bare NOT would drop the rows with a NULL externalId too: NOT (NULL LIKE …) is NULL.
   if (source === "community")
     where.OR = [{ externalId: null }, { NOT: { externalId: { startsWith: UNIVIS_PREFIX } } }]

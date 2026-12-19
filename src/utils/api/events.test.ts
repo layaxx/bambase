@@ -357,12 +357,6 @@ describe("fetchCalendarEvents", () => {
     expect(whereOf().category).toBe("sport")
   })
 
-  it("source univis keeps only UnivIS imports", async () => {
-    mockFindMany.mockResolvedValue([])
-    await fetchCalendarEvents({ source: "univis" })
-    expect(whereOf().externalId).toEqual({ startsWith: "univis:" })
-  })
-
   it("source community keeps events without an externalId", async () => {
     mockFindMany.mockResolvedValue([])
     await fetchCalendarEvents({ source: "community" })

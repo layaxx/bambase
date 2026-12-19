@@ -16,10 +16,7 @@ export function escapeText(value: string): string {
 
 /** A UTC DATE-TIME value: YYYYMMDDTHHMMSSZ. */
 export function toIcsDate(d: Date): string {
-  return d
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d{3}/, "")
+  return d.toISOString().replace(/[-:]|\.\d{3}/g, "")
 }
 
 /** Folds a content line to at most 75 octets per line, without splitting a character. */

@@ -44,7 +44,6 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const now = toIcsDate(new Date())
 
   const name = ["BamBase", category ? t.events.categories[category] : t.events.pageTitle]
-  if (source === "univis") name.push("UnivIS")
   if (source === "community") name.push(t.events.subscribeCommunity)
 
   const lines = [
