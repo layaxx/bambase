@@ -87,19 +87,17 @@ const de = {
     syncedFromExternal:
       "Diese Veranstaltung wurde automatisch aus einer externen Quelle importiert.",
     subscribe: "Abonnieren",
-    subscribeSource: "Quelle",
-    subscribeAll: "Alle Quellen",
+    subscribeIncludeUnivis: "Termine aus UnivIS einbeziehen",
     subscribeCommunity: "Ohne UnivIS",
-    subscribeUnivis: "Nur UnivIS",
     subscribeAllCategories: "Alle Kategorien",
     subscribeGoogle: "Google Kalender",
     subscribeApp: "Apple, Outlook & Co.",
     subscribeAppHint: "Öffnet deine Kalender-App",
     subscribeCopy: "Andere: URL kopieren",
     subscribeCopied: "Kopiert",
-    subscribeSummary: (category: string | undefined, source: "all" | "community" | "univis") =>
+    subscribeSummary: (category: string | undefined, source: "all" | "community") =>
       `Du abonnierst alle Veranstaltungen${category ? ` der Kategorie „${category}“` : ""} ${
-        { all: "aus allen Quellen", community: "ohne UnivIS", univis: "nur aus UnivIS" }[source]
+        { all: "aus allen Quellen", community: "ohne UnivIS" }[source]
       }. Neue Termine erscheinen automatisch.`,
   },
   mensa: {
@@ -714,10 +712,8 @@ const en: typeof de = {
     syncedFromUnivis: "This event was automatically imported from UnivIS.",
     syncedFromExternal: "This event was automatically imported from an external source.",
     subscribe: "Subscribe",
-    subscribeSource: "Source",
-    subscribeAll: "All sources",
+    subscribeIncludeUnivis: "Include events from UnivIS",
     subscribeCommunity: "Without UnivIS",
-    subscribeUnivis: "UnivIS only",
     subscribeAllCategories: "All categories",
     subscribeGoogle: "Google Calendar",
     subscribeApp: "Apple, Outlook & more",
@@ -726,7 +722,7 @@ const en: typeof de = {
     subscribeCopied: "Copied",
     subscribeSummary: (category, source) =>
       `You're subscribing to all ${category ? `events in the category “${category}”` : "events"} ${
-        { all: "from all sources", community: "except UnivIS", univis: "from UnivIS only" }[source]
+        { all: "from all sources", community: "except UnivIS" }[source]
       }. New events appear automatically.`,
   },
   mensa: {
