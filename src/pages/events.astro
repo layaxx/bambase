@@ -96,7 +96,7 @@ const dateFilters = [
 <PageLayout description={t.events.pageSubtitle} title={t.events.pageTitle}>
   <PageHeader color="primary" subtitle={t.events.pageSubtitle} title={t.events.pageTitle}>
     <IconCalendar class="h-5 w-5" slot="icon" />
-    <div class="flex items-center gap-2" slot="action">
+    <div class="flex flex-wrap items-center gap-2" slot="action">
       <details class="dropdown sm:dropdown-end">
         <summary class="btn btn-outline btn-sm">
           <IconCalendar class="h-4 w-4" />
@@ -149,14 +149,15 @@ const dateFilters = [
               <button
                 class="btn btn-outline h-12 justify-start gap-3 border-dashed border-base-300 font-semibold"
                 data-done={t.events.subscribeCopied}
+                data-label={t.events.subscribeCopy}
                 data-url={feed.https}
-                onclick="(navigator.clipboard ? navigator.clipboard.writeText(this.dataset.url) : Promise.reject()).then(() => { this.lastElementChild.textContent = this.dataset.done }, () => prompt('', this.dataset.url))"
+                onclick="(navigator.clipboard ? navigator.clipboard.writeText(this.dataset.url) : Promise.reject()).then(() => { const l = this.lastElementChild; l.textContent = this.dataset.done; setTimeout(() => { l.textContent = this.dataset.label }, 2000) }, () => prompt('', this.dataset.url))"
                 type="button"
               >
                 <span class="grid size-7 place-items-center rounded-field bg-base-200">
                   <IconCopy class="h-4 w-4" />
                 </span>
-                <span>{t.events.subscribeCopy}</span>
+                <span aria-live="polite">{t.events.subscribeCopy}</span>
               </button>
               <p class="mt-1 text-xs text-base-content/70">{feed.summary}</p>
             </div>
