@@ -256,16 +256,23 @@ test("created event appears on the /events listing page", async ({ page, listing
   await expect(page.locator("body")).toContainText(title)
 })
 
-test("events.ics serves an iCal feed and rejects unknown filters", async ({ request }) => {
+test("events.ics serves an iCal feed and rejects unknown filters", async ({
+  request,
+  listings,
+}) => {
+  // A new event has no externalId (NULL), which the community feed must keep. Unlike the
+  // seed data, it lies in the future however old the seed is.
+  const title = uniqueTitle()
+  await listings.createEvent(title)
+
   const res = await request.get("/events.ics")
   expect(res.status()).toBe(200)
   expect(res.headers()["content-type"]).toContain("text/calendar")
   const body = await res.text()
   expect(body).toMatch(/^BEGIN:VCALENDAR\r\n/)
-  // A seeded event with a non-UnivIS externalId: it must stay in the community feed.
-  expect(body).toContain("SUMMARY:Offene Sozialberatung")
+  expect(body).toContain(`SUMMARY:${title}`)
   expect(await (await request.get("/events.ics?source=community")).text()).toContain(
-    "SUMMARY:Offene Sozialberatung"
+    `SUMMARY:${title}`
   )
 
   expect((await request.get("/events.ics?category=bogus")).status()).toBe(400)
@@ -274,4 +281,28 @@ test("events.ics serves an iCal feed and rejects unknown filters", async ({ requ
   const en = await request.get("/events.ics?lang=en", { headers: { Cookie: "" } })
   expect(await en.text()).toContain("X-WR-CALNAME:BamBase – Events")
   expect(en.headers()["set-cookie"]).toBeUndefined()
+})
+
+test("subscribe menu links to the feed of the active category", async ({ page }) => {
+  await page.goto("/events?category=party")
+  await page.locator("summary", { hasText: "Abonnieren" }).click()
+  const menu = page.locator(".dropdown-content", { has: page.locator("#feed-univis") })
+
+  // Role queries skip hidden elements, thus these always find the visible panel's links.
+  const appLink = menu.getByRole("link", { name: /Apple, Outlook/ })
+  const googleLink = menu.getByRole("link", { name: "Google Kalender" })
+  await expect(appLink).toHaveAttribute(
+    "href",
+    /^webcal:\/\/[^/]+\/events\.ics\?lang=de&category=party$/
+  )
+  await expect(googleLink).toHaveAttribute(
+    "href",
+    /^https:\/\/calendar\.google\.com\/calendar\/r\?cid=webcal%3A%2F%2F.+%3Flang%3Dde%26category%3Dparty$/
+  )
+  await expect(menu.getByText("der Kategorie „Party“ aus allen Quellen")).toBeVisible()
+
+  await menu.getByLabel("Termine aus UnivIS einbeziehen").uncheck()
+  await expect(appLink).toHaveAttribute("href", /\?lang=de&category=party&source=community$/)
+  await expect(googleLink).toHaveAttribute("href", /%26source%3Dcommunity$/)
+  await expect(menu.getByText("der Kategorie „Party“ ohne UnivIS")).toBeVisible()
 })
