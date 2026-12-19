@@ -87,13 +87,20 @@ const de = {
     syncedFromExternal:
       "Diese Veranstaltung wurde automatisch aus einer externen Quelle importiert.",
     subscribe: "Abonnieren",
-    subscribeAll: "Alle Veranstaltungen",
+    subscribeSource: "Quelle",
+    subscribeAll: "Alle Quellen",
     subscribeCommunity: "Ohne UnivIS",
     subscribeUnivis: "Nur UnivIS",
-    subscribeHint:
-      "Öffnet deine Kalender-App. Für Google Kalender die URL kopieren und unter „Per URL“ hinzufügen.",
-    subscribeCopy: "URL kopieren",
+    subscribeAllCategories: "Alle Kategorien",
+    subscribeGoogle: "Google Kalender",
+    subscribeApp: "Apple, Outlook & Co.",
+    subscribeAppHint: "Öffnet deine Kalender-App",
+    subscribeCopy: "Andere: URL kopieren",
     subscribeCopied: "Kopiert",
+    subscribeSummary: (category: string | undefined, source: "all" | "community" | "univis") =>
+      `Du abonnierst alle Veranstaltungen${category ? ` der Kategorie „${category}“` : ""} ${
+        { all: "aus allen Quellen", community: "ohne UnivIS", univis: "nur aus UnivIS" }[source]
+      }. Neue Termine erscheinen automatisch.`,
   },
   mensa: {
     cardTitle: "Mensaplan",
@@ -707,13 +714,20 @@ const en: typeof de = {
     syncedFromUnivis: "This event was automatically imported from UnivIS.",
     syncedFromExternal: "This event was automatically imported from an external source.",
     subscribe: "Subscribe",
-    subscribeAll: "All events",
+    subscribeSource: "Source",
+    subscribeAll: "All sources",
     subscribeCommunity: "Without UnivIS",
     subscribeUnivis: "UnivIS only",
-    subscribeHint:
-      "Opens your calendar app. For Google Calendar, copy the URL and add it under “From URL”.",
-    subscribeCopy: "Copy URL",
+    subscribeAllCategories: "All categories",
+    subscribeGoogle: "Google Calendar",
+    subscribeApp: "Apple, Outlook & more",
+    subscribeAppHint: "Opens your calendar app",
+    subscribeCopy: "Other: copy URL",
     subscribeCopied: "Copied",
+    subscribeSummary: (category, source) =>
+      `You're subscribing to all ${category ? `events in the category “${category}”` : "events"} ${
+        { all: "from all sources", community: "except UnivIS", univis: "from UnivIS only" }[source]
+      }. New events appear automatically.`,
   },
   mensa: {
     cardTitle: "Cafeteria",
