@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mockGetCalendar = vi.hoisted(() => vi.fn())
 vi.mock("univis-api", () => ({
@@ -24,7 +24,7 @@ vi.mock("./prisma", () => ({
   },
 }))
 
-import { syncUnivisEvents } from "./event-sync"
+import { syncUnivisEvents, weeklyDates } from "./event-sync"
 import { baseLogger } from "@/utils/logger"
 
 function makeUnivisEvent(overrides: Record<string, unknown> = {}) {
@@ -190,5 +190,99 @@ describe("syncUnivisEvents", () => {
     await syncUnivisEvents()
 
     expect(mockDeleteMany).not.toHaveBeenCalled()
+  })
+})
+
+describe("weeklyDates", () => {
+  const series = (overrides: Record<string, unknown>) =>
+    makeUnivisEvent(overrides) as Parameters<typeof weeklyDates>[0]
+
+  it("lists the weekdays of the series within the window, without excluded dates", () => {
+    const event = series({
+      repeat: "w1 3",
+      startdate: "2026-10-14",
+      enddate: "2027-02-03",
+      excludes: { exclude: "2026-12-30" },
+    })
+    expect(weeklyDates(event, "2026-12-20", "2027-01-20")).toEqual([
+      "2026-12-23",
+      "2027-01-06",
+      "2027-01-13",
+      "2027-01-20",
+    ])
+  })
+
+  it("counts every other week from the Monday of the first week", () => {
+    // Starts on a Thursday, thus the first week has no Monday date.
+    const event = series({ repeat: "w2 1,4", startdate: "2026-12-10", enddate: "2026-12-31" })
+    expect(weeklyDates(event, "2026-12-01", "2027-01-31")).toEqual([
+      "2026-12-10",
+      "2026-12-21",
+      "2026-12-24",
+    ])
+  })
+
+  it("accepts a list of excluded dates", () => {
+    const event = series({
+      repeat: "w1 5",
+      startdate: "2026-12-18",
+      enddate: "2027-01-08",
+      excludes: { exclude: ["2026-12-25", "2027-01-01"] },
+    })
+    expect(weeklyDates(event, "2026-12-01", "2027-01-31")).toEqual(["2026-12-18", "2027-01-08"])
+  })
+
+  it("returns null for a repeat format other than weekly", () => {
+    expect(weeklyDates(series({ repeat: "bd 1,2,3" }), "2026-01-01", "2027-01-01")).toBeNull()
+  })
+})
+
+describe("syncUnivisEvents with a series", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-20T12:00:00Z"))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const series = makeUnivisEvent({ repeat: "w1 3", startdate: "2026-10-14", enddate: "2027-01-06" })
+
+  it("creates one event per date and deletes the old semester-long event as stale", async () => {
+    mockGetCalendar.mockResolvedValue([series])
+    mockFindMany.mockResolvedValue([{ id: "evt-1", externalId: "univis:123", hidden: false }])
+
+    await syncUnivisEvents()
+
+    const created = mockCreate.mock.calls.map(([{ data }]) => data)
+    expect(created.map((d) => d.externalId)).toEqual([
+      "univis:123:2026-12-23",
+      "univis:123:2026-12-30",
+      "univis:123:2027-01-06",
+    ])
+    for (const d of created) expect(d.end.getTime() - d.start.getTime()).toBe(2 * 3_600_000)
+    expect(mockDeleteMany).toHaveBeenCalledWith({ where: { id: { in: ["evt-1"] } } })
+  })
+
+  it("keeps a series hidden that a moderator hid before it was split", async () => {
+    mockGetCalendar.mockResolvedValue([series])
+    mockFindMany.mockResolvedValue([{ id: "evt-1", externalId: "univis:123", hidden: true }])
+
+    await syncUnivisEvents()
+
+    expect(mockCreate).not.toHaveBeenCalled()
+    expect(mockDeleteMany).not.toHaveBeenCalled()
+  })
+
+  it("skips a series with an unsupported repeat format", async () => {
+    mockGetCalendar.mockResolvedValue([{ ...series, repeat: "bd 1,2,3" }])
+
+    await syncUnivisEvents()
+
+    expect(mockCreate).not.toHaveBeenCalled()
+    expect(baseLogger.warn).toHaveBeenCalledWith(
+      { externalId: "univis:123", repeat: "bd 1,2,3" },
+      "event skipped, unsupported repeat"
+    )
   })
 })
