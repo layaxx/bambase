@@ -46,7 +46,8 @@ const DAY = 86_400_000
 /**
  * UnivIS sends a lecture series as one entry spanning the semester, e.g. `repeat: "w1 3"` is every
  * week on Wednesday (0 = Sunday), `w2` every other week. Returns the dates of the series within
- * [from, to] without its excluded dates, or `null` for a repeat format other than weekly.
+ * [from, to] without its excluded dates, or `null` for a repeat format other than weekly or an
+ * unreadable date.
  */
 export function weeklyDates(event: UnivisEvent, from: string, to: string): string[] | null {
   const match = /^w([1-9]\d*) ([0-6](?:,[0-6])*)$/.exec(event.repeat ?? "")
@@ -58,6 +59,7 @@ export function weeklyDates(event: UnivisEvent, from: string, to: string): strin
   const first = Date.parse(event.startdate)
   const firstMonday = first - ((new Date(first).getUTCDay() + 6) % 7) * DAY
   const last = Math.min(Date.parse(event.enddate), Date.parse(to))
+  if (Number.isNaN(first + last)) return null
   const dates: string[] = []
   for (let t = Math.max(first, Date.parse(from)); t <= last; t += DAY) {
     const date = new Date(t).toISOString().slice(0, 10)
@@ -90,10 +92,13 @@ export async function syncUnivisEvents() {
 
   log.debug({ count: univisEvents.length }, "events received")
 
+  // From midnight, as the window includes today: a date that ended this morning is still matched.
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
   const existing = await prisma.event.findMany({
     where: {
       externalId: { startsWith: UNIVIS_PREFIX },
-      end: { gte: now },
+      end: { gte: today },
     },
     select: { id: true, externalId: true, hidden: true },
     take: 5000,
@@ -113,12 +118,17 @@ export async function syncUnivisEvents() {
 
     const organizer = parse(event.orgname)
 
+    const startsAt = toDateTime(startdate, event.starttime)
+    const endsAt = toDateTime(enddate, event.endtime)
+    // A meeting from 22:00 to 01:00 ends on the next day.
+    if (startdate === enddate && endsAt < startsAt) endsAt.setDate(endsAt.getDate() + 1)
+
     const data = {
       title: parse(event.title) || `Veranstaltung von ${organizer}`,
       description: parse(event.description ?? "") || `Veranstaltung von ${organizer}`,
       category: EventCategory.university,
-      start: toDateTime(startdate, event.starttime),
-      end: toDateTime(enddate, event.endtime),
+      start: startsAt,
+      end: endsAt,
       organizer,
       externalId,
       externalUrl: event.url ?? undefined,
@@ -171,8 +181,9 @@ export async function syncUnivisEvents() {
 
       const dates = weeklyDates(event, start, end)
       if (!dates) {
-        log.warn({ externalId, repeat: event.repeat }, "event skipped, unsupported repeat")
-        return ["skipped"]
+        // One long event beats a deleted one.
+        log.warn({ externalId, repeat: event.repeat }, "unsupported repeat, synced as one event")
+        return [upsert(event, externalId, event.startdate, event.enddate)]
       }
       return dates.map((date) => upsert(event, `${externalId}:${date}`, date, date))
     })

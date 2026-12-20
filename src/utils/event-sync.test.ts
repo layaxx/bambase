@@ -235,6 +235,11 @@ describe("weeklyDates", () => {
   it("returns null for a repeat format other than weekly", () => {
     expect(weeklyDates(series({ repeat: "bd 1,2,3" }), "2026-01-01", "2027-01-01")).toBeNull()
   })
+
+  it("returns null for an unreadable date", () => {
+    const event = series({ repeat: "w1 3", startdate: "14.10.2026", enddate: "2027-02-03" })
+    expect(weeklyDates(event, "2026-01-01", "2027-01-01")).toBeNull()
+  })
 })
 
 describe("syncUnivisEvents with a series", () => {
@@ -274,15 +279,40 @@ describe("syncUnivisEvents with a series", () => {
     expect(mockDeleteMany).not.toHaveBeenCalled()
   })
 
-  it("skips a series with an unsupported repeat format", async () => {
+  it("syncs a series with an unsupported repeat format as one event", async () => {
     mockGetCalendar.mockResolvedValue([{ ...series, repeat: "bd 1,2,3" }])
+    mockFindMany.mockResolvedValue([{ id: "evt-1", externalId: "univis:123", hidden: false }])
 
     await syncUnivisEvents()
 
-    expect(mockCreate).not.toHaveBeenCalled()
+    expect(mockUpdate).toHaveBeenCalledWith({
+      where: { id: "evt-1" },
+      data: expect.objectContaining({ externalId: "univis:123" }),
+    })
+    expect(mockDeleteMany).not.toHaveBeenCalled()
     expect(baseLogger.warn).toHaveBeenCalledWith(
       { externalId: "univis:123", repeat: "bd 1,2,3" },
-      "event skipped, unsupported repeat"
+      "unsupported repeat, synced as one event"
     )
+  })
+
+  it("ends a meeting past midnight on the next day", async () => {
+    mockGetCalendar.mockResolvedValue([{ ...series, starttime: "22:00", endtime: "01:00" }])
+
+    await syncUnivisEvents()
+
+    const created = mockCreate.mock.calls.map(([{ data }]) => data)
+    expect(created).toHaveLength(3)
+    for (const d of created) expect(d.end.getTime() - d.start.getTime()).toBe(3 * 3_600_000)
+  })
+
+  it("matches the existing events from midnight, thus a date that ended today is updated", async () => {
+    mockGetCalendar.mockResolvedValue([])
+
+    await syncUnivisEvents()
+
+    const midnight = new Date("2026-12-20T12:00:00Z")
+    midnight.setHours(0, 0, 0, 0)
+    expect(mockFindMany.mock.calls[0][0].where.end).toEqual({ gte: midnight })
   })
 })
