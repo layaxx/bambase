@@ -86,6 +86,13 @@ describe("GET /events.ics", () => {
     expect(lines.some((l) => l.startsWith("GEO:"))).toBe(false)
   })
 
+  it("leaves out DTEND when the event does not end after it starts", async () => {
+    mockFetch.mockResolvedValue([{ ...event, end: event.start }])
+    const { lines } = await get()
+    expect(lines).toContain("DTSTART:20270601T160000Z")
+    expect(lines.some((l) => l.startsWith("DTEND:"))).toBe(false)
+  })
+
   it.each([
     ["", "BamBase – Veranstaltungen", {}],
     ["?category=party", "BamBase – Party", { category: "party" }],

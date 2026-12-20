@@ -59,12 +59,15 @@ export const GET: APIRoute = async ({ url, locals }) => {
   for (const event of events) {
     const eventUrl = `${url.origin}/event/${encodeURIComponent(event.slug)}`
     const location = locationText(event)
+    const start = new Date(event.start)
+    const end = new Date(event.end)
     lines.push(
       "BEGIN:VEVENT",
       `UID:${event.id}@${url.hostname}`,
       `DTSTAMP:${now}`,
-      `DTSTART:${toIcsDate(new Date(event.start))}`,
-      `DTEND:${toIcsDate(new Date(event.end))}`,
+      `DTSTART:${toIcsDate(start)}`,
+      // Synced UnivIS events may end before they start, which clients reject; RFC 5545 allows no DTEND.
+      ...(end > start ? [`DTEND:${toIcsDate(end)}`] : []),
       `SUMMARY:${escapeText(event.title)}`,
       `DESCRIPTION:${escapeText(`${event.description}\n\n${event.organizer}\n${eventUrl}`)}`,
       `URL:${eventUrl}`,
