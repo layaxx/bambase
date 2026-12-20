@@ -50,7 +50,6 @@ export const GET: APIRoute = async ({ url, locals }) => {
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//BamBase//Events//EN",
-    "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeText(name.join(" – "))}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
     "X-PUBLISHED-TTL:PT6H",
