@@ -110,6 +110,13 @@ describe("onRequest middleware", () => {
     )
   })
 
+  it("does not set a locale cookie on the iCal feed, but still resolves the locale", async () => {
+    const ctx = makeContext({ acceptLanguage: "en-US,en;q=0.9", path: "/events.ics" })
+    await onRequest(ctx, next)
+    expect(ctx.cookies.set).not.toHaveBeenCalled()
+    expect(ctx.locals.locale).toBe("en")
+  })
+
   it("does not set a locale cookie when a valid locale cookie is already present", async () => {
     const ctx = makeContext({ cookieLocale: "de" })
     await onRequest(ctx, next)

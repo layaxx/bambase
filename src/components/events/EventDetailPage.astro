@@ -10,7 +10,7 @@ import IconUsers from "../icons/IconUsers.astro"
 import ReportModal from "../ReportModal.astro"
 import Alert from "../Alert.astro"
 import EventCategoryBadge from "./EventCategoryBadge.astro"
-import type { Event } from "@/utils/api/events"
+import { UNIVIS_PREFIX, type Event } from "@/utils/api/events"
 import IconMapPin from "../icons/IconMapPin.astro"
 import IconPencil from "../icons/IconPencil.astro"
 import IconTrash from "../icons/IconTrash.astro"
@@ -103,7 +103,7 @@ const location = event?.map_location ?? event?.custom_location
 
       {event.external_id && (
         <p class="text-xs text-base-content/40 border-t border-base-300 mt-4 pt-1">
-          {event.external_id.startsWith("univis:")
+          {event.external_id.startsWith(UNIVIS_PREFIX)
             ? t.events.syncedFromUnivis
             : t.events.syncedFromExternal}
         </p>

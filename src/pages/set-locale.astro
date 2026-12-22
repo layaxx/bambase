@@ -1,12 +1,10 @@
 ---
-import type { Locale } from "@/i18n/translations"
+import { SUPPORTED_LOCALES, type Locale } from "@/i18n/translations"
 import { safeRedirect } from "@/utils/safe-redirect"
-
-const SUPPORTED: Locale[] = ["de", "en"]
 
 const lang = Astro.url.searchParams.get("lang") as Locale | null
 
-if (lang && SUPPORTED.includes(lang)) {
+if (lang && SUPPORTED_LOCALES.includes(lang)) {
   Astro.cookies.set("locale", lang, {
     path: "/",
     maxAge: 60 * 60 * 24 * 365, // 1 year

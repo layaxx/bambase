@@ -1,4 +1,5 @@
-export type Locale = "de" | "en"
+export const SUPPORTED_LOCALES = ["de", "en"] as const
+export type Locale = (typeof SUPPORTED_LOCALES)[number]
 
 const de = {
   nav: {
@@ -85,6 +86,19 @@ const de = {
     syncedFromUnivis: "Diese Veranstaltung wurde automatisch aus UnivIS importiert.",
     syncedFromExternal:
       "Diese Veranstaltung wurde automatisch aus einer externen Quelle importiert.",
+    subscribe: "Abonnieren",
+    subscribeIncludeUnivis: "Termine aus UnivIS einbeziehen",
+    subscribeCommunity: "Ohne UnivIS",
+    subscribeAllCategories: "Alle Kategorien",
+    subscribeGoogle: "Google Kalender",
+    subscribeApp: "Apple, Outlook & Co.",
+    subscribeAppHint: "Öffnet deine Kalender-App",
+    subscribeCopy: "Andere: URL kopieren",
+    subscribeCopied: "Kopiert",
+    subscribeSummary: (category: string | undefined, source: "all" | "community") =>
+      `Du abonnierst alle Veranstaltungen${category ? ` der Kategorie „${category}“` : ""} ${
+        { all: "aus allen Quellen", community: "ohne UnivIS" }[source]
+      }. Neue Termine erscheinen automatisch.`,
   },
   mensa: {
     cardTitle: "Mensaplan",
@@ -697,6 +711,19 @@ const en: typeof de = {
     resultPlural: "events",
     syncedFromUnivis: "This event was automatically imported from UnivIS.",
     syncedFromExternal: "This event was automatically imported from an external source.",
+    subscribe: "Subscribe",
+    subscribeIncludeUnivis: "Include events from UnivIS",
+    subscribeCommunity: "Without UnivIS",
+    subscribeAllCategories: "All categories",
+    subscribeGoogle: "Google Calendar",
+    subscribeApp: "Apple, Outlook & more",
+    subscribeAppHint: "Opens your calendar app",
+    subscribeCopy: "Other: copy URL",
+    subscribeCopied: "Copied",
+    subscribeSummary: (category, source) =>
+      `You're subscribing to all ${category ? `events in the category “${category}”` : "events"} ${
+        { all: "from all sources", community: "except UnivIS" }[source]
+      }. New events appear automatically.`,
   },
   mensa: {
     cardTitle: "Cafeteria",

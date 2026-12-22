@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { defineMiddleware } from "astro:middleware"
-import type { Locale } from "@/i18n/translations"
+import { SUPPORTED_LOCALES, type Locale } from "@/i18n/translations"
 import { baseLogger, runWithRequestLogger } from "@/utils/logger"
 import { auth } from "./utils/auth"
 import { registerCronJob } from "@/utils/register-cron-job"
@@ -29,7 +29,6 @@ function resolveRequestId(request: Request): string {
   return requestId
 }
 
-const SUPPORTED_LOCALES: Locale[] = ["de", "en"]
 const DEFAULT_LOCALE: Locale = "de"
 const COOKIE_NAME = "locale"
 
@@ -71,11 +70,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
   } else {
     const acceptLanguage = context.request.headers.get("Accept-Language")
     context.locals.locale = parseAcceptLanguage(acceptLanguage)
-    context.cookies.set(COOKIE_NAME, context.locals.locale, {
-      httpOnly: true,
-      sameSite: "strict",
-      path: "/",
-    })
+    // Calendar clients poll the feed without cookies; a Set-Cookie would keep caches from storing it.
+    if (path !== "/events.ics")
+      context.cookies.set(COOKIE_NAME, context.locals.locale, {
+        httpOnly: true,
+        sameSite: "strict",
+        path: "/",
+      })
   }
 
   context.locals.user = null

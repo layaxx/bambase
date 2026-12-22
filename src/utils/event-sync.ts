@@ -6,10 +6,9 @@ import prisma from "./prisma"
 import { createWithUniqueSlug } from "./slugify"
 import { errorMessage } from "./error-message"
 import { baseLogger } from "./logger"
+import { UNIVIS_PREFIX } from "./api/events"
 
 const log = baseLogger.child({ job: "event-sync" })
-
-const UNIVIS_PREFIX = "univis:"
 
 function parse(str: string): string {
   const decoded = decode(str)
@@ -35,6 +34,42 @@ function toDateTime(date: string, time: string): Date {
   return result
 }
 
+type UnivisEvent = Awaited<ReturnType<typeof client.getCalendar>>[number] & {
+  // Present in the API response but missing from the univis-api types.
+  excludes?: { exclude?: string | string[] }
+}
+
+type SyncResult = "created" | "updated" | "skipped"
+
+const DAY = 86_400_000
+
+/**
+ * UnivIS sends a lecture series as one entry spanning the semester, e.g. `repeat: "w1 3"` is every
+ * week on Wednesday (0 = Sunday), `w2` every other week. Returns the dates of the series within
+ * [from, to] without its excluded dates, or `null` for a repeat format other than weekly or an
+ * unreadable date.
+ */
+export function weeklyDates(event: UnivisEvent, from: string, to: string): string[] | null {
+  const match = /^w([1-9]\d*) ([0-6](?:,[0-6])*)$/.exec(event.repeat ?? "")
+  if (!match) return null
+  const every = Number(match[1])
+  const weekdays = new Set(match[2].split(",").map(Number))
+  const excluded = new Set([event.excludes?.exclude ?? []].flat())
+  // Weeks count from the Monday of the first week, as in a timetable.
+  const first = Date.parse(event.startdate)
+  const firstMonday = first - ((new Date(first).getUTCDay() + 6) % 7) * DAY
+  const last = Math.min(Date.parse(event.enddate), Date.parse(to))
+  if (Number.isNaN(first + last)) return null
+  const dates: string[] = []
+  for (let t = Math.max(first, Date.parse(from)); t <= last; t += DAY) {
+    const date = new Date(t).toISOString().slice(0, 10)
+    const week = Math.floor((t - firstMonday) / (7 * DAY))
+    if (weekdays.has(new Date(t).getUTCDay()) && week % every === 0 && !excluded.has(date))
+      dates.push(date)
+  }
+  return dates
+}
+
 export async function syncUnivisEvents() {
   const now = new Date()
   const windowEnd = new Date(now)
@@ -45,7 +80,7 @@ export async function syncUnivisEvents() {
 
   log.info({ start, end }, "event sync started")
 
-  let univisEvents: Awaited<ReturnType<typeof client.getCalendar>>
+  let univisEvents: UnivisEvent[]
 
   try {
     univisEvents = await client.getCalendar({ start, end })
@@ -57,10 +92,13 @@ export async function syncUnivisEvents() {
 
   log.debug({ count: univisEvents.length }, "events received")
 
+  // From midnight, as the window includes today: a date that ended this morning is still matched.
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
   const existing = await prisma.event.findMany({
     where: {
       externalId: { startsWith: UNIVIS_PREFIX },
-      end: { gte: now },
+      end: { gte: today },
     },
     select: { id: true, externalId: true, hidden: true },
     take: 5000,
@@ -70,8 +108,59 @@ export async function syncUnivisEvents() {
 
   const seenIds = new Set<string>()
 
+  async function upsert(
+    event: UnivisEvent,
+    externalId: string,
+    startdate: string,
+    enddate: string
+  ): Promise<SyncResult> {
+    seenIds.add(externalId)
+
+    const organizer = parse(event.orgname)
+
+    const startsAt = toDateTime(startdate, event.starttime)
+    const endsAt = toDateTime(enddate, event.endtime)
+    // A meeting from 22:00 to 01:00 ends on the next day.
+    if (startdate === enddate && endsAt < startsAt) endsAt.setDate(endsAt.getDate() + 1)
+
+    const data = {
+      title: parse(event.title) || `Veranstaltung von ${organizer}`,
+      description: parse(event.description ?? "") || `Veranstaltung von ${organizer}`,
+      category: EventCategory.university,
+      start: startsAt,
+      end: endsAt,
+      organizer,
+      externalId,
+      externalUrl: event.url ?? undefined,
+    }
+
+    const match = existingMap.get(externalId)
+
+    if (match) {
+      if (match.hidden) return "skipped"
+
+      try {
+        await prisma.event.update({ where: { id: match.id }, data })
+        return "updated"
+      } catch (error) {
+        log.error({ err: error, externalId }, "event update failed")
+        return "skipped"
+      }
+    }
+
+    try {
+      await createWithUniqueSlug(data.title, (slug) =>
+        prisma.event.create({ data: { ...data, slug } })
+      )
+      return "created"
+    } catch (error) {
+      log.error({ err: error, externalId }, "event create failed")
+      return "skipped"
+    }
+  }
+
   const results = await Promise.all(
-    univisEvents.map(async (event) => {
+    univisEvents.flatMap((event): (SyncResult | Promise<SyncResult>)[] => {
       const externalId = `${UNIVIS_PREFIX}${event._key}`
 
       if (
@@ -82,47 +171,21 @@ export async function syncUnivisEvents() {
         !event.endtime
       ) {
         log.warn({ externalId }, "event skipped, missing required fields")
-        return "skipped"
+        return ["skipped"]
       }
 
-      seenIds.add(externalId)
+      if (!event.repeat) return [upsert(event, externalId, event.startdate, event.enddate)]
 
-      const organizer = parse(event.orgname)
+      // A series hidden before it was split into its dates stays hidden.
+      if (existingMap.get(externalId)?.hidden) return ["skipped"]
 
-      const data = {
-        title: parse(event.title) || `Veranstaltung von ${organizer}`,
-        description: parse(event.description ?? "") || `Veranstaltung von ${organizer}`,
-        category: EventCategory.university,
-        start: toDateTime(event.startdate, event.starttime),
-        end: toDateTime(event.enddate, event.endtime),
-        organizer,
-        externalId,
-        externalUrl: event.url ?? undefined,
+      const dates = weeklyDates(event, start, end)
+      if (!dates) {
+        // One long event beats a deleted one.
+        log.warn({ externalId, repeat: event.repeat }, "unsupported repeat, synced as one event")
+        return [upsert(event, externalId, event.startdate, event.enddate)]
       }
-
-      const match = existingMap.get(externalId)
-
-      if (match) {
-        if (match.hidden) return "skipped"
-
-        try {
-          await prisma.event.update({ where: { id: match.id }, data })
-          return "updated"
-        } catch (error) {
-          log.error({ err: error, externalId }, "event update failed")
-          return "skipped"
-        }
-      }
-
-      try {
-        await createWithUniqueSlug(data.title, (slug) =>
-          prisma.event.create({ data: { ...data, slug } })
-        )
-        return "created"
-      } catch (error) {
-        log.error({ err: error, externalId }, "event create failed")
-        return "skipped"
-      }
+      return dates.map((date) => upsert(event, `${externalId}:${date}`, date, date))
     })
   )
 
